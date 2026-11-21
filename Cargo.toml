@@ -1,0 +1,18 @@
+[package]
+name = "tyyoj-shared"
+version = "0.1.0"
+edition = "2024"
+authors = ["nmkdeveloper <nguyenminhkhoi.nmk.dev@gmail.com>", "toiyeuyuriiiii <toiyeuyuriiiii+github@gmail.com>"]
+license = "AGPL-3.0"
+description = "Core shared protocols, wire framing, verdicts, contest scoring, and rating engines for TYYOJ."
+
+[dependencies]
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.145"
+flate2 = "1.1.0"
+byteorder = "1.5.0"
+thiserror = "2.0.12"
+chrono = { version = "0.4.40", features = ["serde"] }
+
+[dev-dependencies]
+tokio = { version = "1.49.0", features = ["full"] }
