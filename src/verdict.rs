@@ -1,40 +1,44 @@
+//! Canonical judging and submission lifecycle verdicts used across the API,
+//! TCP bridge, judge daemon, and UI.
+
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-/// The 14 canonical submission and testcase verdicts supported by TYYOJ
+/// The 14 canonical submission and testcase verdicts supported by TYYOJ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Verdict {
-    /// Accepted
+    /// Accepted.
     AC,
-    /// Wrong Answer
+    /// Wrong Answer.
     WA,
-    /// Time Limit Exceeded
+    /// Time Limit Exceeded.
     TLE,
-    /// Memory Limit Exceeded
+    /// Memory Limit Exceeded.
     MLE,
-    /// Output Limit Exceeded
+    /// Output Limit Exceeded.
     OLE,
-    /// Invalid Return
+    /// Invalid Return (non-zero exit or bad checker status).
     IR,
-    /// Runtime Error
+    /// Runtime Error (signal termination).
     RTE,
-    /// Compile Error
+    /// Compile Error.
     CE,
-    /// Internal Error
+    /// Internal Judge Error.
     IE,
-    /// Short-Circuited
+    /// Short-Circuited (skipped after an earlier batch or fail-fast failure).
     SC,
-    /// Aborted
+    /// Aborted by an administrator or cancellation request.
     AB,
-    /// Queued
+    /// Queued awaiting an available judge worker.
     QU,
-    /// Pending
+    /// Pending initial dispatch.
     P,
-    /// Default / In Progress
+    /// Default / In Progress grading state.
     D,
 }
 
 impl Verdict {
+    /// Returns the short canonical uppercase code (e.g., `"AC"`, `"TLE"`).
     pub fn code(&self) -> &'static str {
         match self {
             Verdict::AC => "AC",
@@ -54,6 +58,7 @@ impl Verdict {
         }
     }
 
+    /// Returns the human-readable English display label for this verdict.
     pub fn display_name(&self) -> &'static str {
         match self {
             Verdict::AC => "Accepted",
@@ -73,10 +78,13 @@ impl Verdict {
         }
     }
 
+    /// Returns `true` when judging has completed and no further transitions
+    /// will occur (`QU`, `P`, and `D` return `false`).
     pub fn is_final(&self) -> bool {
         !matches!(self, Verdict::QU | Verdict::P | Verdict::D)
     }
 
+    /// Returns `true` only when the verdict is [`Verdict::AC`].
     pub fn is_accepted(&self) -> bool {
         matches!(self, Verdict::AC)
     }

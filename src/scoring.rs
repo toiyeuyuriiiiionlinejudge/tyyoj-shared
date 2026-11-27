@@ -1,34 +1,61 @@
+//! Contest scoreboard aggregation rules for all six canonical TYYOJ formats.
+
 use serde::{Deserialize, Serialize};
 
-/// 6 Canonical Contest Scoring Formats
+/// Supported competitive programming contest scoring systems.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ContestFormat {
+    /// TYYOJ default scoring: partial points + 10-minute wrong-submission penalty on AC problems.
     TYYOJ,
+    /// Binary solve count ranked by total AC time + 20 minutes per failed attempt.
     ICPC,
+    /// Sum of best problem scores with tie-breaking by latest score-improving time.
     IOI,
+    /// Historical IOI rule variant sharing [`ContestFormat::IOI`] aggregation.
     LegacyIOI,
+    /// Full points for solved tasks plus 5-minute wrong-submission penalty.
     AtCoder,
+    /// Binary problem points with linear submission-time decay capped at 40%.
     ECOO,
 }
 
+/// Best aggregated result achieved by one user on a single contest problem.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProblemAttempt {
+    /// Problem code or contest problem key.
     pub problem_id: String,
+    /// Best points earned on this problem.
     pub points: f64,
+    /// Maximum attainable points on this problem.
     pub max_points: f64,
+    /// Whether the problem achieved full acceptance.
     pub solved: bool,
+    /// Elapsed seconds from contest start to the scoring submission.
     pub submission_time_seconds: u64,
+    /// Count of penalized failed attempts prior to AC.
     pub failed_attempts: u32,
 }
 
+/// Overall contestant standings totals for a contest.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ContestScore {
+    /// Total points (or solved problem count in ICPC mode).
     pub total_points: f64,
+    /// Cumulative tie-breaker penalty time in seconds.
     pub penalty_seconds: u64,
+    /// Number of completely solved problems.
     pub solved_count: u32,
 }
 
 impl ContestFormat {
+    /// Aggregates per-problem results into overall contest standings totals
+    /// according to this format's rules.
+    ///
+    /// # Arguments
+    /// * `attempts` - Slice of best-per-problem attempt summaries.
+    ///
+    /// # Returns
+    /// Aggregated [`ContestScore`] containing total points, penalty, and solve count.
     pub fn calculate_score(&self, attempts: &[ProblemAttempt]) -> ContestScore {
         match self {
             ContestFormat::ICPC => {

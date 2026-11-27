@@ -1,26 +1,55 @@
+//! Elo / MMR contest rating recalculation helpers for TYYOJ rated contests.
+
 use serde::{Deserialize, Serialize};
 
-/// Elo / MMR Rating Calculation Engine
+/// Input rating state and final standings rank for one contest participant.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ParticipantRating {
+    /// Participant user primary key.
     pub user_id: i64,
+    /// Rating prior to contest recalculation.
     pub current_rating: f64,
+    /// Current volatility factor carried between rated contests.
     pub current_volatility: f64,
+    /// 1-based rank achieved in final contest standings.
     pub rank: usize,
 }
 
+/// Before/after rating snapshot produced for one contest participant.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RatingChange {
+    /// Participant user primary key.
     pub user_id: i64,
+    /// Pre-contest rating.
     pub old_rating: f64,
+    /// Post-contest rounded rating (clamped to >= 0).
     pub new_rating: f64,
+    /// Net change (`new_rating - old_rating`).
     pub delta: f64,
 }
 
+/// Computes standard Elo expected pairwise win probability of player A over B.
+///
+/// # Arguments
+/// * `rating_a` - First player's rating.
+/// * `rating_b` - Opponent's rating.
+///
+/// # Returns
+/// Expected win probability in `(0.0, 1.0)`.
 pub fn calculate_expected_win_probability(rating_a: f64, rating_b: f64) -> f64 {
     1.0 / (1.0 + 10.0_f64.powf((rating_b - rating_a) / 400.0))
 }
 
+/// Computes post-contest Elo deltas for all ranked contest participants.
+///
+/// Deltas are clamped to `[-150.0, 150.0]` and final ratings floor at `0.0`.
+/// Contests with fewer than two participants yield zero change for everyone.
+///
+/// # Arguments
+/// * `participants` - Slice of participant standings and current ratings.
+///
+/// # Returns
+/// Vector of [`RatingChange`] entries matching the input order.
 pub fn calculate_ratings(participants: &[ParticipantRating]) -> Vec<RatingChange> {
     let n = participants.len();
     if n <= 1 {

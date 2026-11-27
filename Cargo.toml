@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 authors = ["nmkdeveloper <nguyenminhkhoi.nmk.dev@gmail.com>", "toiyeuyuriiiii <toiyeuyuriiiii+github@gmail.com>"]
 license = "AGPL-3.0"
-description = "Core shared protocols, wire framing, verdicts, contest scoring, and rating engines for TYYOJ."
+description = "Core shared protocols, wire framing, verdicts, contest scoring, rating, and safety primitives for TYYOJ."
 
 [dependencies]
 serde = { version = "1.0.228", features = ["derive"] }
@@ -13,6 +13,10 @@ serde_yml = "0.0.12"
 flate2 = "1.1.0"
 byteorder = "1.5.0"
 thiserror = "2.0.12"
+url = "2.5.9"
+hex = "0.4.3"
+subtle = "2.6.1"
+sha2 = "0.10.8"
 
 [dev-dependencies]
 tokio = { version = "1.49.0", features = ["full"] }
