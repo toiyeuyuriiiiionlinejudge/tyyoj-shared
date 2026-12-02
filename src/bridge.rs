@@ -265,9 +265,12 @@ pub enum BridgeMessage {
         /// Resolved testcase count across all batches.
         #[serde(default)]
         total_cases: i32,
-        /// Maximum achievable score for the problem.
+        /// Maximum achievable score for the problem (legacy compatibility fallback).
         #[serde(default)]
         max_points: f64,
+        /// Raw sum of testcase/subtask weights evaluated by the judge.
+        #[serde(default)]
+        case_total: f64,
     },
     /// Judge-to-backend compiler diagnostic message emitted around compilation.
     #[serde(rename = "compile-message")]
@@ -298,9 +301,12 @@ pub enum BridgeMessage {
         time_ms: f64,
         /// Case peak memory usage in kibibytes.
         memory_kb: i64,
-        /// Optional cumulative batch points awarded so far.
+        /// Optional cumulative raw batch/case points awarded so far.
         #[serde(default)]
         batch_points: Option<f64>,
+        /// Explicit cumulative raw testcase points earned so far.
+        #[serde(default)]
+        case_points: Option<f64>,
     },
     /// Judge-to-backend notification when a scoring batch finishes.
     #[serde(rename = "batch-end")]
@@ -309,10 +315,13 @@ pub enum BridgeMessage {
         submission_id: i64,
         /// 1-based batch ordinal that just completed.
         batch_num: i32,
-        /// Cumulative points awarded across completed batches so far.
+        /// Cumulative raw points awarded across completed batches so far.
         points: f64,
-        /// Maximum achievable score for the problem.
+        /// Raw total weight across all cases/batches in this job.
         max_points: f64,
+        /// Explicit raw total weight across all cases/batches in this job.
+        #[serde(default)]
+        case_total: f64,
         /// Batch aggregate verdict code.
         verdict: String,
     },
@@ -323,10 +332,13 @@ pub enum BridgeMessage {
         submission_id: i64,
         /// Final canonical verdict code.
         verdict: String,
-        /// Final earned points.
+        /// Final raw earned testcase/batch points.
         points: f64,
-        /// Maximum achievable score.
+        /// Raw total weight across all cases/batches in this job.
         max_points: f64,
+        /// Explicit raw total weight across all cases/batches in this job.
+        #[serde(default)]
+        case_total: f64,
         /// Peak testcase runtime in milliseconds.
         time_ms: f64,
         /// Peak testcase memory in kibibytes.
@@ -386,6 +398,7 @@ mod tests {
                 submission_id: 42,
                 total_cases: 5,
                 max_points: 100.0,
+                case_total: 100.0,
             },
             BridgeMessage::CompileMessage {
                 submission_id: 42,
@@ -401,12 +414,14 @@ mod tests {
                 time_ms: 12.5,
                 memory_kb: 2048,
                 batch_points: Some(40.0),
+                case_points: Some(40.0),
             },
             BridgeMessage::BatchEnd {
                 submission_id: 42,
                 batch_num: 1,
                 points: 40.0,
                 max_points: 100.0,
+                case_total: 100.0,
                 verdict: "AC".into(),
             },
             BridgeMessage::GradingEnd {
@@ -414,6 +429,7 @@ mod tests {
                 verdict: "AC".into(),
                 points: 100.0,
                 max_points: 100.0,
+                case_total: 100.0,
                 time_ms: 12.5,
                 memory_kb: 2048,
                 total_cases: 5,
