@@ -257,6 +257,88 @@ pub enum BridgeMessage {
     /// Backend-to-judge dispatch carrying a submission grading job.
     #[serde(rename = "dispatch_job")]
     DispatchJob(SubmissionJob),
+    /// Judge-to-backend notification that compilation/grading has started.
+    #[serde(rename = "grading-begin")]
+    GradingBegin {
+        /// Submission identifier.
+        submission_id: i64,
+        /// Resolved testcase count across all batches.
+        #[serde(default)]
+        total_cases: i32,
+        /// Maximum achievable score for the problem.
+        #[serde(default)]
+        max_points: f64,
+    },
+    /// Judge-to-backend compiler diagnostic message emitted around compilation.
+    #[serde(rename = "compile-message")]
+    CompileMessage {
+        /// Submission identifier.
+        submission_id: i64,
+        /// Compiler stderr/diagnostic excerpt.
+        #[serde(default)]
+        log: String,
+        /// Whether compilation failed with an error (`CE`).
+        #[serde(default)]
+        is_error: bool,
+    },
+    /// Judge-to-backend incremental progress packet emitted per evaluated testcase.
+    #[serde(rename = "test-case-status")]
+    TestCaseStatus {
+        /// Submission identifier.
+        submission_id: i64,
+        /// 1-based testcase ordinal completed so far.
+        case_num: i32,
+        /// Total testcase count resolved for the job.
+        total_cases: i32,
+        /// Cumulative passed (`AC`) testcase count so far.
+        passed_cases: i32,
+        /// Case verdict code (`AC`, `WA`, `TLE`, `MLE`, `RTE`, `OLE`, `IR`, `AB`, `IE`).
+        verdict: String,
+        /// Case execution runtime in milliseconds.
+        time_ms: f64,
+        /// Case peak memory usage in kibibytes.
+        memory_kb: i64,
+        /// Optional cumulative batch points awarded so far.
+        #[serde(default)]
+        batch_points: Option<f64>,
+    },
+    /// Judge-to-backend notification when a scoring batch finishes.
+    #[serde(rename = "batch-end")]
+    BatchEnd {
+        /// Submission identifier.
+        submission_id: i64,
+        /// 1-based batch ordinal that just completed.
+        batch_num: i32,
+        /// Cumulative points awarded across completed batches so far.
+        points: f64,
+        /// Maximum achievable score for the problem.
+        max_points: f64,
+        /// Batch aggregate verdict code.
+        verdict: String,
+    },
+    /// Judge-to-backend completion summary emitted right before `job_result`.
+    #[serde(rename = "grading-end")]
+    GradingEnd {
+        /// Submission identifier.
+        submission_id: i64,
+        /// Final canonical verdict code.
+        verdict: String,
+        /// Final earned points.
+        points: f64,
+        /// Maximum achievable score.
+        max_points: f64,
+        /// Peak testcase runtime in milliseconds.
+        time_ms: f64,
+        /// Peak testcase memory in kibibytes.
+        memory_kb: i64,
+        /// Total testcase count evaluated.
+        total_cases: i32,
+        /// Number of testcases passed (`AC`).
+        passed_cases: i32,
+        /// Compiler error log if compilation failed.
+        #[serde(default)]
+        compile_error: String,
+    },
     /// Judge-to-backend completion report carrying [`SubmissionResult`].
     #[serde(rename = "job_result")]
     JobResult(SubmissionResult),
@@ -295,5 +377,61 @@ mod tests {
 
         let decoded: Handshake = decode_packet(&raw_compressed).expect("decode should succeed");
         assert_eq!(decoded, msg);
+    }
+
+    #[test]
+    fn test_progress_bridge_messages_roundtrip() {
+        let msgs = vec![
+            BridgeMessage::GradingBegin {
+                submission_id: 42,
+                total_cases: 5,
+                max_points: 100.0,
+            },
+            BridgeMessage::CompileMessage {
+                submission_id: 42,
+                log: "warning: unused variable".into(),
+                is_error: false,
+            },
+            BridgeMessage::TestCaseStatus {
+                submission_id: 42,
+                case_num: 2,
+                total_cases: 5,
+                passed_cases: 2,
+                verdict: "AC".into(),
+                time_ms: 12.5,
+                memory_kb: 2048,
+                batch_points: Some(40.0),
+            },
+            BridgeMessage::BatchEnd {
+                submission_id: 42,
+                batch_num: 1,
+                points: 40.0,
+                max_points: 100.0,
+                verdict: "AC".into(),
+            },
+            BridgeMessage::GradingEnd {
+                submission_id: 42,
+                verdict: "AC".into(),
+                points: 100.0,
+                max_points: 100.0,
+                time_ms: 12.5,
+                memory_kb: 2048,
+                total_cases: 5,
+                passed_cases: 5,
+                compile_error: String::new(),
+            },
+        ];
+
+        for msg in msgs {
+            let packet = encode_packet(&msg).expect("encode progress message");
+            let (_, payload) = read_packet_from_slice(&packet)
+                .expect("read packet")
+                .expect("complete packet");
+            let decoded: BridgeMessage = decode_packet(&payload).expect("decode progress message");
+            assert_eq!(
+                serde_json::to_value(&decoded).unwrap(),
+                serde_json::to_value(&msg).unwrap()
+            );
+        }
     }
 }
