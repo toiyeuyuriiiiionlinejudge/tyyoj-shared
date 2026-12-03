@@ -57,6 +57,9 @@ pub enum InitTestCaseEntry {
         /// Whether this batch runs during contest pretests.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         is_pretest: bool,
+        /// Optional explicit batch short-circuit override (disabled by default).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        short_circuit: bool,
     },
 }
 
@@ -177,6 +180,7 @@ mod tests {
                     points: 40.0,
                     batch_number: Some(1),
                     is_pretest: false,
+                    short_circuit: false,
                 },
             ],
             ..Default::default()

@@ -140,6 +140,9 @@ pub struct TestCaseJob {
     /// Whether this test case runs during pretest-only contest judging.
     #[serde(default)]
     pub is_pretest: bool,
+    /// Optional explicit batch-level short-circuit toggle (disabled unless configured).
+    #[serde(default)]
+    pub batch_short_circuit: bool,
 }
 
 /// Full execution specification dispatched from backend to a connected judge.
@@ -211,6 +214,27 @@ pub struct TestCaseResult {
     pub stdout: String,
     /// Captured standard error or diagnostic note.
     pub stderr: String,
+    /// 1-based ordinal testcase index within the problem suite.
+    #[serde(default)]
+    pub case_number: i32,
+    /// Batch/subtask identifier (`0` for standalone cases).
+    #[serde(default)]
+    pub batch_id: i32,
+    /// Maximum possible raw points for this standalone case (`0` for batched subcases).
+    #[serde(default)]
+    pub max_points: f64,
+    /// Checker feedback diagnostic (truncated, up to 512 chars).
+    #[serde(default)]
+    pub checker_feedback: String,
+    /// Truncated testcase input preview (up to 512 chars).
+    #[serde(default)]
+    pub input_preview: String,
+    /// Truncated expected output preview (up to 512 chars).
+    #[serde(default)]
+    pub expected_preview: String,
+    /// Truncated user output preview (up to 512 chars).
+    #[serde(default)]
+    pub output_preview: String,
 }
 
 /// Aggregate grading outcome returned from `tyyoj-judge` to `tyyoj-backend`.
@@ -230,6 +254,9 @@ pub struct SubmissionResult {
     pub testcases: Vec<TestCaseResult>,
     /// Compiler stderr if compilation failed (`CE`).
     pub compile_error: Option<String>,
+    /// Worker judge node name that evaluated this submission.
+    #[serde(default)]
+    pub judge_name: String,
 }
 
 /// Tagged envelope for messages exchanged over the TYYOJ TCP bridge.

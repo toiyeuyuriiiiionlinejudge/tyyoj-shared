@@ -442,6 +442,21 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     ab.len().cmp(&bb.len()).then_with(|| a.cmp(b))
 }
 
+/// Truncates `raw` cleanly at a UTF-8 character boundary to at most `max_chars`
+/// Unicode scalar values, appending `"...[truncated]"` when shortened.
+pub fn truncate_utf8_preview(raw: &str, max_chars: usize) -> String {
+    if max_chars == 0 {
+        return String::new();
+    }
+    let mut chars = raw.chars();
+    let prefix: String = chars.by_ref().take(max_chars).collect();
+    if chars.next().is_some() {
+        format!("{}...[truncated]", prefix)
+    } else {
+        prefix
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -481,5 +496,7 @@ mod tests {
         assert!(sanitize_relative_path(".staging/foo").is_err());
         assert!(sanitize_single_filename("../a.inp", 128, false).is_err());
         assert_eq!(natural_cmp("TEST2", "TEST10"), Ordering::Less);
+        assert_eq!(truncate_utf8_preview("hello", 10), "hello");
+        assert_eq!(truncate_utf8_preview("xin chào 🌍!", 6), "xin ch...[truncated]");
     }
 }
