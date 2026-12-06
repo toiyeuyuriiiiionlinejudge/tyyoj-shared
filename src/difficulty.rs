@@ -1,10 +1,10 @@
 //! Numeric problem difficulty rating bounds, legacy star conversion, and tier helpers.
 
-/// Default numeric difficulty rating assigned to newly created problems.
-pub const DEFAULT_DIFFICULTY_RATING: i32 = 800;
+/// Default difficulty rating assigned to newly created problems (`None` = Unrated).
+pub const DEFAULT_DIFFICULTY_RATING: Option<i32> = None;
 
-/// Minimum allowed numeric difficulty rating.
-pub const MIN_DIFFICULTY_RATING: i32 = 0;
+/// Minimum allowed rated numeric difficulty rating.
+pub const MIN_DIFFICULTY_RATING: i32 = 1;
 
 /// Maximum allowed numeric difficulty rating.
 pub const MAX_DIFFICULTY_RATING: i32 = 4000;
@@ -39,19 +39,49 @@ pub fn legacy_stars_to_rating(stars: i16) -> Option<i32> {
     }
 }
 
-/// Validates that `rating` lies within `[0, 4000]`.
+/// Validates that a rated `rating` lies within `[1, 4000]`.
 ///
 /// # Errors
 /// Returns a descriptive static error string if `rating` is out of bounds.
 pub fn validate_difficulty_rating(rating: i32) -> Result<i32, &'static str> {
     if !(MIN_DIFFICULTY_RATING..=MAX_DIFFICULTY_RATING).contains(&rating) {
-        return Err("Difficulty rating must be an integer between 0 and 4000.");
+        return Err("Difficulty rating must be an integer between 1 and 4000.");
     }
     Ok(rating)
 }
 
-/// Maps a numeric difficulty rating to its standard competitive programming tier key.
+/// Validates a problem filter bound or legacy `0` (Unrated) value (`0..=4000`),
+/// mapping `0` to `None` (`Unrated`) and `1..=4000` to `Some(rating)`.
+///
+/// # Errors
+/// Returns a descriptive static error string if `rating < 0` or `rating > 4000`.
+pub fn normalize_optional_difficulty_rating(rating: i32) -> Result<Option<i32>, &'static str> {
+    if rating == 0 {
+        return Ok(None);
+    }
+    if !(MIN_DIFFICULTY_RATING..=MAX_DIFFICULTY_RATING).contains(&rating) {
+        return Err("Difficulty rating must be an integer between 1 and 4000 (or null for Unrated).");
+    }
+    Ok(Some(rating))
+}
+
+/// Validates a problem directory query filter bound (`0..=4000`).
+///
+/// # Errors
+/// Returns a descriptive static error string if `bound` is outside `[0, 4000]`.
+pub fn validate_difficulty_filter_bound(bound: i32) -> Result<i32, &'static str> {
+    if !(0..=MAX_DIFFICULTY_RATING).contains(&bound) {
+        return Err("Difficulty rating filter must be between 0 and 4000.");
+    }
+    Ok(bound)
+}
+
+/// Maps a numeric difficulty rating to its standard competitive programming tier key
+/// (returning `"unrated"` when `rating <= 0`).
 pub fn difficulty_tier(rating: i32) -> &'static str {
+    if rating <= 0 {
+        return "unrated";
+    }
     match rating {
         ..=1199 => "newbie",
         1200..=1399 => "pupil",
@@ -60,6 +90,14 @@ pub fn difficulty_tier(rating: i32) -> &'static str {
         1900..=2099 => "candidate_master",
         2100..=2399 => "master",
         _ => "grandmaster",
+    }
+}
+
+/// Maps an optional problem difficulty rating to its tier key (`"unrated"` for `None` or `<= 0`).
+pub fn difficulty_tier_opt(rating: Option<i32>) -> &'static str {
+    match rating {
+        Some(r) if r > 0 => difficulty_tier(r),
+        _ => "unrated",
     }
 }
 
@@ -74,6 +112,14 @@ pub fn difficulty_bracket_label(rating: i32) -> &'static str {
         1900..=2099 => "1900-2099",
         2100..=2399 => "2100-2399",
         _ => "2400+",
+    }
+}
+
+/// Maps an optional difficulty rating to its histogram bracket, returning `None` when unrated.
+pub fn difficulty_bracket_label_opt(rating: Option<i32>) -> Option<&'static str> {
+    match rating {
+        Some(r) if r > 0 => Some(difficulty_bracket_label(r)),
+        _ => None,
     }
 }
 
@@ -94,15 +140,25 @@ mod tests {
 
     #[test]
     fn test_validate_difficulty_rating_bounds() {
-        assert_eq!(validate_difficulty_rating(0), Ok(0));
+        assert_eq!(validate_difficulty_rating(1), Ok(1));
         assert_eq!(validate_difficulty_rating(800), Ok(800));
         assert_eq!(validate_difficulty_rating(4000), Ok(4000));
+        assert!(validate_difficulty_rating(0).is_err());
         assert!(validate_difficulty_rating(-1).is_err());
         assert!(validate_difficulty_rating(4001).is_err());
+
+        assert_eq!(normalize_optional_difficulty_rating(0), Ok(None));
+        assert_eq!(normalize_optional_difficulty_rating(800), Ok(Some(800)));
+        assert!(normalize_optional_difficulty_rating(-1).is_err());
+        assert!(normalize_optional_difficulty_rating(4001).is_err());
     }
 
     #[test]
     fn test_difficulty_tier_and_brackets() {
+        assert_eq!(difficulty_tier(0), "unrated");
+        assert_eq!(difficulty_tier_opt(None), "unrated");
+        assert_eq!(difficulty_tier_opt(Some(0)), "unrated");
+        assert_eq!(difficulty_tier_opt(Some(800)), "newbie");
         assert_eq!(difficulty_tier(800), "newbie");
         assert_eq!(difficulty_tier(1200), "pupil");
         assert_eq!(difficulty_tier(1500), "specialist");
@@ -111,6 +167,8 @@ mod tests {
         assert_eq!(difficulty_tier(2200), "master");
         assert_eq!(difficulty_tier(2600), "grandmaster");
 
+        assert_eq!(difficulty_bracket_label_opt(None), None);
+        assert_eq!(difficulty_bracket_label_opt(Some(0)), None);
         assert_eq!(difficulty_bracket_label(800), "<1000");
         assert_eq!(difficulty_bracket_label(1100), "1000-1199");
         assert_eq!(difficulty_bracket_label(1300), "1200-1399");

@@ -457,6 +457,19 @@ pub fn truncate_utf8_preview(raw: &str, max_chars: usize) -> String {
     }
 }
 
+/// Encodes raw binary bytes as lowercase hexadecimal text.
+pub fn encode_hex(bytes: &[u8]) -> String {
+    hex::encode(bytes)
+}
+
+/// Decodes hexadecimal text back into raw bytes.
+///
+/// # Errors
+/// Returns an error description if `raw` contains invalid hex characters or an odd length.
+pub fn decode_hex(raw: &str) -> Result<Vec<u8>, String> {
+    hex::decode(raw.trim()).map_err(|e| format!("Invalid hex payload: {}", e))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

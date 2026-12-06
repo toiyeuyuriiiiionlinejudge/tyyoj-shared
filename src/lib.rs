@@ -16,3 +16,6 @@ pub use rating::*;
 pub use safety::*;
 pub use scoring::*;
 pub use verdict::*;
+
+/// Bundled Codeforces `testlib.h` header used by custom C++ checkers without network access.
+pub const BUNDLED_TESTLIB_H: &str = include_str!("../assets/testlib.h");

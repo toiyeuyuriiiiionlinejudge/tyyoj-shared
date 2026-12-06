@@ -4,11 +4,13 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-/// The 14 canonical submission and testcase verdicts supported by TYYOJ.
+/// The 15 canonical submission and testcase verdicts supported by TYYOJ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Verdict {
     /// Accepted.
     AC,
+    /// Partially Accepted (partial credit awarded via `testlib.h` `quitp` or subtasks).
+    PA,
     /// Wrong Answer.
     WA,
     /// Time Limit Exceeded.
@@ -42,6 +44,7 @@ impl Verdict {
     pub fn code(&self) -> &'static str {
         match self {
             Verdict::AC => "AC",
+            Verdict::PA => "PA",
             Verdict::WA => "WA",
             Verdict::TLE => "TLE",
             Verdict::MLE => "MLE",
@@ -62,6 +65,7 @@ impl Verdict {
     pub fn display_name(&self) -> &'static str {
         match self {
             Verdict::AC => "Accepted",
+            Verdict::PA => "Partially Accepted",
             Verdict::WA => "Wrong Answer",
             Verdict::TLE => "Time Limit Exceeded",
             Verdict::MLE => "Memory Limit Exceeded",
@@ -104,6 +108,7 @@ mod tests {
     fn test_verdicts_count_and_display() {
         let all = [
             Verdict::AC,
+            Verdict::PA,
             Verdict::WA,
             Verdict::TLE,
             Verdict::MLE,
@@ -118,8 +123,10 @@ mod tests {
             Verdict::P,
             Verdict::D,
         ];
-        assert_eq!(all.len(), 14);
+        assert_eq!(all.len(), 15);
         assert!(Verdict::AC.is_accepted());
+        assert!(!Verdict::PA.is_accepted());
+        assert!(Verdict::PA.is_final());
         assert!(!Verdict::WA.is_accepted());
         assert!(Verdict::AC.is_final());
         assert!(!Verdict::QU.is_final());
