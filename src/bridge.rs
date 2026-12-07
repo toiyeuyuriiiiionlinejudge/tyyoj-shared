@@ -109,6 +109,10 @@ fn default_true() -> bool {
     true
 }
 
+fn default_full_phase() -> String {
+    "full".to_string()
+}
+
 /// Single test case definition delivered inside a [`SubmissionJob`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TestCaseJob {
@@ -195,6 +199,9 @@ pub struct SubmissionJob {
     /// Read test data files directly from the mounted problem directory.
     #[serde(default)]
     pub use_problem_dir: bool,
+    /// Evaluation scope for this dispatch (`"pretest"` or `"full"`).
+    #[serde(default = "default_full_phase")]
+    pub grading_phase: String,
 }
 
 /// Evaluation outcome recorded for a single test case.
@@ -235,6 +242,9 @@ pub struct TestCaseResult {
     /// Truncated user output preview (up to 512 chars).
     #[serde(default)]
     pub output_preview: String,
+    /// Whether this test case is marked as a contest pretest.
+    #[serde(default)]
+    pub is_pretest: bool,
 }
 
 /// Aggregate grading outcome returned from `tyyoj-judge` to `tyyoj-backend`.
@@ -257,6 +267,12 @@ pub struct SubmissionResult {
     /// Worker judge node name that evaluated this submission.
     #[serde(default)]
     pub judge_name: String,
+    /// Evaluation scope completed (`"pretest"` or `"full"`).
+    #[serde(default = "default_full_phase")]
+    pub grading_phase: String,
+    /// Whether all pretest testcases passed (`None` if problem defines zero pretests or unjudged).
+    #[serde(default)]
+    pub pretest_passed: Option<bool>,
 }
 
 /// Tagged envelope for messages exchanged over the TYYOJ TCP bridge.
