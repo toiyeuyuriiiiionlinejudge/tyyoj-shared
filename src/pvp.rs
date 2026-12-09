@@ -4,22 +4,47 @@
 use serde::{Deserialize, Serialize};
 
 pub const DEFAULT_PVP_ENABLED: bool = true;
+pub const DEFAULT_CHECKIN_ENABLED: bool = true;
 pub const DEFAULT_PVP_1V1_STAKE_POINTS: i32 = 20;
 pub const DEFAULT_PVP_1V1_DRAW_PENALTY_POINTS: i32 = 5;
 pub const DEFAULT_PVP_1V1_DURATION_SECS: i32 = 3600;
 pub const DEFAULT_PVP_DISCONNECT_GRACE_SECS: i32 = 300;
 pub const DEFAULT_PVP_WRONG_SUB_PENALTY_SECS: i32 = 300;
+pub const DEFAULT_PVP_READY_CHECK_SECS: i32 = 15;
+pub const DEFAULT_PVP_READY_PENALTY_BASE_SECS: i32 = 15;
+pub const DEFAULT_PVP_READY_PENALTY_MAX_SECS: i32 = 86_400;
 pub const DEFAULT_DAILY_CHECKIN_REWARDS: [i32; 7] = [10, 15, 20, 25, 30, 40, 60];
+
+fn default_checkin_enabled() -> bool {
+    DEFAULT_CHECKIN_ENABLED
+}
+fn default_ready_check_secs() -> i32 {
+    DEFAULT_PVP_READY_CHECK_SECS
+}
+fn default_ready_penalty_base_secs() -> i32 {
+    DEFAULT_PVP_READY_PENALTY_BASE_SECS
+}
+fn default_ready_penalty_max_secs() -> i32 {
+    DEFAULT_PVP_READY_PENALTY_MAX_SECS
+}
 
 /// Configurable PvP Arena and Daily Check-In economic parameters.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PvpSettings {
     pub enabled: bool,
+    #[serde(default = "default_checkin_enabled")]
+    pub checkin_enabled: bool,
     pub stake_points: i32,
     pub draw_penalty_points: i32,
     pub duration_secs: i32,
     pub disconnect_grace_secs: i32,
     pub wrong_sub_penalty_secs: i32,
+    #[serde(default = "default_ready_check_secs")]
+    pub ready_check_secs: i32,
+    #[serde(default = "default_ready_penalty_base_secs")]
+    pub ready_penalty_base_secs: i32,
+    #[serde(default = "default_ready_penalty_max_secs")]
+    pub ready_penalty_max_secs: i32,
     pub daily_checkin_rewards: [i32; 7],
 }
 
@@ -27,18 +52,22 @@ impl Default for PvpSettings {
     fn default() -> Self {
         Self {
             enabled: DEFAULT_PVP_ENABLED,
+            checkin_enabled: DEFAULT_CHECKIN_ENABLED,
             stake_points: DEFAULT_PVP_1V1_STAKE_POINTS,
             draw_penalty_points: DEFAULT_PVP_1V1_DRAW_PENALTY_POINTS,
             duration_secs: DEFAULT_PVP_1V1_DURATION_SECS,
             disconnect_grace_secs: DEFAULT_PVP_DISCONNECT_GRACE_SECS,
             wrong_sub_penalty_secs: DEFAULT_PVP_WRONG_SUB_PENALTY_SECS,
+            ready_check_secs: DEFAULT_PVP_READY_CHECK_SECS,
+            ready_penalty_base_secs: DEFAULT_PVP_READY_PENALTY_BASE_SECS,
+            ready_penalty_max_secs: DEFAULT_PVP_READY_PENALTY_MAX_SECS,
             daily_checkin_rewards: DEFAULT_DAILY_CHECKIN_REWARDS,
         }
     }
 }
 
 impl PvpSettings {
-    /// Validates economic and timing invariants (`0 <= draw_penalty < stake_points`).
+    /// Validates economic and timing invariants (`0 <= draw_penalty < stake_points`, ready penalty bounds).
     pub fn validate(&self) -> Result<(), String> {
         if !(1..=10_000).contains(&self.stake_points) {
             return Err("pvp_1v1_stake_points must be between 1 and 10000.".to_string());
@@ -58,11 +87,53 @@ impl PvpSettings {
         if !(0..=3_600).contains(&self.wrong_sub_penalty_secs) {
             return Err("pvp_wrong_sub_penalty_secs must be between 0 and 3600.".to_string());
         }
+        if !(5..=300).contains(&self.ready_check_secs) {
+            return Err("pvp_ready_check_secs must be between 5 and 300.".to_string());
+        }
+        if !(5..=86_400).contains(&self.ready_penalty_base_secs) {
+            return Err("pvp_ready_penalty_base_secs must be between 5 and 86400.".to_string());
+        }
+        if self.ready_penalty_max_secs < self.ready_penalty_base_secs
+            || self.ready_penalty_max_secs > 86_400
+        {
+            return Err(
+                "pvp_ready_penalty_max_secs must be between pvp_ready_penalty_base_secs and 86400."
+                    .to_string(),
+            );
+        }
         if self.daily_checkin_rewards.iter().any(|&v| !(1..=10_000).contains(&v)) {
             return Err("Each day in daily_checkin_rewards must be between 1 and 10000.".to_string());
         }
         Ok(())
     }
+}
+
+/// Computes `(new_daily_miss_count, penalty_secs)` for declining or timing out on ready-check.
+/// Formula: `min(max_secs, base_secs * new_daily_miss_count)`.
+pub fn compute_ready_check_penalty(
+    same_day_as_prev_miss: bool,
+    prev_miss_count: i32,
+    base_secs: i32,
+    max_secs: i32,
+) -> (i32, i64) {
+    let new_count = if same_day_as_prev_miss {
+        prev_miss_count.max(0).saturating_add(1)
+    } else {
+        1
+    };
+    let safe_base = i64::from(base_secs.max(1));
+    let safe_max = i64::from(max_secs.max(base_secs.max(1)));
+    let raw = safe_base.saturating_mul(i64::from(new_count));
+    (new_count, raw.min(safe_max))
+}
+
+/// Computes rounded win rate percentage (`0.0..=100.0`) from PvP W/L/D counts.
+pub fn calc_win_rate_pct(wins: i32, losses: i32, draws: i32) -> f64 {
+    let total = wins.max(0) + losses.max(0) + draws.max(0);
+    if total <= 0 {
+        return 0.0;
+    }
+    ((wins.max(0) as f64 / total as f64) * 1000.0).round() / 10.0
 }
 
 /// Computes effective display streak in UTC+7 (`Asia/Ho_Chi_Minh`) from `days_since_last`:
@@ -348,5 +419,15 @@ mod tests {
             penalty_secs: 0,
         };
         assert_eq!(resolve_pvp_timeout_winner(zero_a, zero_b), PvpTimeoutOutcome::Winner(2));
+    }
+
+    #[test]
+    fn ready_check_linear_daily_penalty_and_cap() {
+        assert_eq!(compute_ready_check_penalty(false, 4, 15, 86_400), (1, 15));
+        assert_eq!(compute_ready_check_penalty(true, 1, 15, 86_400), (2, 30));
+        assert_eq!(compute_ready_check_penalty(true, 2, 15, 86_400), (3, 45));
+        assert_eq!(compute_ready_check_penalty(true, 9999, 15, 86_400), (10_000, 86_400));
+        assert_eq!(calc_win_rate_pct(3, 1, 0), 75.0);
+        assert_eq!(calc_win_rate_pct(0, 0, 0), 0.0);
     }
 }
