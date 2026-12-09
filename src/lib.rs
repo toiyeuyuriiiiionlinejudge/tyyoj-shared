@@ -4,6 +4,7 @@
 pub mod bridge;
 pub mod difficulty;
 pub mod problem_manifest;
+pub mod pvp;
 pub mod rating;
 pub mod safety;
 pub mod scoring;
@@ -12,6 +13,7 @@ pub mod verdict;
 pub use bridge::*;
 pub use difficulty::*;
 pub use problem_manifest::*;
+pub use pvp::*;
 pub use rating::*;
 pub use safety::*;
 pub use scoring::*;
