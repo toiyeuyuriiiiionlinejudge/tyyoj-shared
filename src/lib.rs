@@ -2,7 +2,9 @@
 //! calculations, contest scoring rules, and SSRF/path safety helpers for TYYOJ.
 
 pub mod bridge;
+pub mod chat;
 pub mod difficulty;
+pub mod media;
 pub mod problem_manifest;
 pub mod pvp;
 pub mod rating;
@@ -11,7 +13,9 @@ pub mod scoring;
 pub mod verdict;
 
 pub use bridge::*;
+pub use chat::*;
 pub use difficulty::*;
+pub use media::*;
 pub use problem_manifest::*;
 pub use pvp::*;
 pub use rating::*;
