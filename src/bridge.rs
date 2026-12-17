@@ -353,6 +353,9 @@ pub enum BridgeMessage {
         key: String,
         /// Locally present problem UIDs detected in the judge data directory.
         problems: Vec<ProblemUid>,
+        /// Canonical compiler/runtime language keys advertised by this judge worker.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        supported_languages: Vec<String>,
     },
     /// Backend acknowledgement or rejection for a [`BridgeMessage::Handshake`].
     #[serde(rename = "handshake_response_v2")]
@@ -575,9 +578,19 @@ fn strict_uid_protocol() {
         name: "test".into(),
         key: "test".into(),
         problems: vec![uid],
+        supported_languages: vec!["CPP14".into(), "cpp_themis".into()],
     };
     let wire = serde_json::to_string(&msg).unwrap();
+    assert!(wire.contains("cpp_themis"));
     assert!(serde_json::from_str::<BridgeMessage>(&wire).is_ok());
+    let legacy_wire = serde_json::json!({
+        "type": "handshake_v2",
+        "name": "legacy",
+        "key": "secret",
+        "problems": []
+    })
+    .to_string();
+    assert!(serde_json::from_str::<BridgeMessage>(&legacy_wire).is_ok());
     assert!(
         serde_json::from_str::<BridgeMessage>(&wire.replace("handshake_v2", "handshake")).is_err()
     );
